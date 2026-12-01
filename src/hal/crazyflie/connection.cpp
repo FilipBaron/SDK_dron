@@ -192,8 +192,8 @@ std::optional<std::string> CrazyflieConnection::lastKnownUri() const {
     return last_uri_;
 }
 
-    void CrazyflieConnection::withCrazyflie(const std::function<void(Crazyflie&)>& fn,
-                                            bool require_connected) {
+void CrazyflieConnection::withCrazyflie(const std::function<void(Crazyflie&)>& fn,
+                                        bool require_connected) {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!cf_) {
         if (require_connected) {
