@@ -34,9 +34,6 @@ public:
     void withCrazyflie(const std::function<void(Crazyflie&)>& fn, bool require_connected = true);
 
 private:
-    static bool pingRadioEndpoint(uint32_t dev_id, uint8_t channel, Crazyradio::Datarate datarate,
-                                  uint64_t address);
-
     mutable std::mutex mutex_;
     std::unique_ptr<Crazyflie> cf_;
     std::atomic<bool> connected_{false};
