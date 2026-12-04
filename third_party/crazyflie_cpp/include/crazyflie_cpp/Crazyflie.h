@@ -128,6 +128,15 @@ public:
 
   void logReset();
 
+void sendArmingRequest(bool arm) {
+    uint8_t packet[3] = {
+      static_cast<uint8_t>((0x0D << 4) | 0x00),
+      0x01,
+      static_cast<uint8_t>(arm ? 1 : 0)
+    };
+    sendPacketOrTimeoutInternal(packet, sizeof(packet));
+  }
+
   void sendSetpoint(
     float roll,
     float pitch,
@@ -321,8 +330,8 @@ public:
   }
 
   /**
-  * En-queues a generic crtpPacket into a vector so that it can be transmitted later.
-  * @param packet the crtpPacket to be en-queued.
+- En-queues a generic crtpPacket into a vector so that it can be transmitted later.
+- @param packet the crtpPacket to be en-queued.
   */
   void queueOutgoingPacket(const crtpPacket_t& packet) {
     m_outgoing_packets.push_back(packet);
