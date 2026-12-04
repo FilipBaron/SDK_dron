@@ -10,6 +10,7 @@ namespace wut_control::hal {
 
     void CrazyflieBackend::connect(const std::string &uri, uint32_t timeout_ms) {
         connection_.connect(uri, timeout_ms);
+        telemetry_.start();
     }
 
     bool CrazyflieBackend::isConnected() const {
@@ -18,6 +19,7 @@ namespace wut_control::hal {
 
     void CrazyflieBackend::disconnect() {
         flight_.stopMotors();
+        telemetry_.stop();
         connection_.disconnect();
     }
 
