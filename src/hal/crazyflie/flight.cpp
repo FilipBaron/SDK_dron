@@ -5,7 +5,6 @@
 #include <cmath>
 #include <stdexcept>
 #include <thread>
-#include <iostream>
 
 namespace wut_control::hal::crazyflie {
 
@@ -164,30 +163,6 @@ void CrazyflieFlight::takeoff(float target_height, float velocity) {
         std::this_thread::sleep_for(kSetpointInterval);
     }
 
-    startHoverLoop(target_height);
-}
-
-    const float duration = computeDuration(target_height, velocity);
-    const int steps = std::max(static_cast<int>(duration / 0.05f), 10);
-    std::cout << "[DEBUG takeoff] Rampa wznoszenia: duration=" << duration
-              << "s, steps=" << steps << std::endl;
-
-    for (int i = 1; i <= steps; ++i) {
-        const float progress = static_cast<float>(i) / static_cast<float>(steps);
-        const float z = std::max(0.15f, target_height * progress);
-
-        if (i == 1 || i == steps || i % 10 == 0) {
-            std::cout << "[DEBUG takeoff] Krok " << i << "/" << steps
-                      << " -> sendHoverSetpoint(z=" << z << "m)" << std::endl;
-        }
-
-        connection_.withCrazyflie(
-            [z](Crazyflie& cf) { cf.sendHoverSetpoint(0.0f, 0.0f, 0.0f, z); });
-        std::this_thread::sleep_for(kSetpointInterval);
-    }
-
-    std::cout << "[DEBUG takeoff] Rampa zakończona, start hover_worker_ na z="
-              << target_height << "m" << std::endl;
     startHoverLoop(target_height);
 }
 
