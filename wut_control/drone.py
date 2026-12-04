@@ -66,28 +66,19 @@ class Drone:
 
     def connect(self, uri: str | None = None, timeout: float = 10.0) -> None:
         """Establishes a connection with the drone within the given timeout."""
-        deadline = time.monotonic() + timeout
-        last_error: Exception | None = None
+        if timeout <= 0:
+            raise ValueError("timeout must be greater than 0")
 
-        while True:
-            try:
-                target_uri = uri or self._uri
-                if target_uri is None:
-                    devices = self._backend.scan()
-                    if not devices:
-                        raise RuntimeError("No Crazyflie drones found during scan.")
-                    target_uri = devices[0].uri
+        target_uri = uri if uri is not None else (self._uri or "")
+        timeout_ms = int(timeout * 1000)
 
-                self._backend.connect(target_uri)
-                self._uri = target_uri
-                return
-            except Exception as exc:
-                last_error = exc
-                if time.monotonic() >= deadline:
-                    raise TimeoutError(
-                        f"Failed to connect within {timeout}s: {last_error}"
-                    ) from last_error
-                time.sleep(0.2)
+        try:
+            self._backend.connect(target_uri, timeout_ms)
+        except RuntimeError as exc:
+            raise TimeoutError(str(exc)) from exc
+
+        if target_uri:
+            self._uri = target_uri
 
     def disconnect(self) -> None:
         """Safely terminates the connection with the drone."""

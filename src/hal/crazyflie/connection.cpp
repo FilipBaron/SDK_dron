@@ -4,6 +4,8 @@
 #include <cstdio>
 #include <stdexcept>
 #include <vector>
+#include <chrono>
+#include <thread>
 
 #include "Crazyradio.h"
 
@@ -102,24 +104,58 @@ std::vector<DroneInfo> CrazyflieConnection::scan(uint8_t start_channel, uint8_t 
     }
 }
 
-void CrazyflieConnection::connect(const std::string& uri) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (connected_.load()) {
-        if (current_uri_ == uri) {
-            return;
+    void CrazyflieConnection::connect(const std::string& uri, uint32_t timeout_ms) {
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (connected_.load()) {
+            if (!uri.empty() && current_uri_ == uri) {
+                return;
+            }
+            throw std::runtime_error("Already connected to another drone: " + current_uri_);
         }
-        throw std::runtime_error("Already connected to another drone: " + current_uri_);
     }
 
-    auto cf = std::make_unique<Crazyflie>(uri);
-    cf->sendPing();
-    cf->requestLogToc();
-    cf->requestParamToc();
+    const auto deadline =
+        std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout_ms);
+    std::string last_error = "Unknown connection error";
 
-    cf_ = std::move(cf);
-    current_uri_ = uri;
-    last_uri_ = uri;
-    connected_.store(true);
+    while (true) {
+        try {
+            std::string target_uri = uri;
+            if (target_uri.empty()) {
+                const auto devices = scan();
+                if (devices.empty()) {
+                    throw std::runtime_error("No Crazyflie drones found during scan.");
+                }
+                target_uri = devices.front().uri;
+            }
+
+            auto cf = std::make_unique<Crazyflie>(target_uri);
+            cf->sendPing();
+            cf->requestLogToc();
+            cf->requestParamToc();
+
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (connected_.load()) {
+                throw std::runtime_error("Already connected to another drone: " + current_uri_);
+            }
+            cf_ = std::move(cf);
+            current_uri_ = target_uri;
+            last_uri_ = target_uri;
+            connected_.store(true);
+            return;
+        } catch (const std::exception& exc) {
+            last_error = exc.what();
+        } catch (...) {
+            last_error = "Non-standard exception during connect";
+        }
+
+        if (std::chrono::steady_clock::now() >= deadline) {
+            throw std::runtime_error("Failed to connect within " + std::to_string(timeout_ms) +
+                                     " ms: " + last_error);
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    }
 }
 
 void CrazyflieConnection::disconnect() {

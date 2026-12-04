@@ -26,7 +26,7 @@ public:
 
     std::vector<DroneInfo> scan(uint8_t start_channel = 0, uint8_t end_channel = 125,
                                 uint64_t address = 0xE7E7E7E7E7ULL);
-    void connect(const std::string& uri);
+    void connect(const std::string& uri = "", uint32_t timeout_ms = 10000);
     void disconnect();
     [[nodiscard]] bool isConnected() const;
     [[nodiscard]] std::optional<std::string> lastKnownUri() const;

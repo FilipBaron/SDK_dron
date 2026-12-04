@@ -68,8 +68,8 @@ PYBIND11_MODULE(_core, m) {
         .def("scan", &IDroneBackend::scan, py::arg("start_channel") = 0,
              py::arg("end_channel") = 125, py::arg("address") = 0xE7E7E7E7E7ULL,
              py::call_guard<py::gil_scoped_release>())
-        .def("connect", &IDroneBackend::connect, py::arg("uri"),
-             py::call_guard<py::gil_scoped_release>())
+        .def("connect", &IDroneBackend::connect, py::arg("uri") = "",
+             py::arg("timeout_ms") = 10000, py::call_guard<py::gil_scoped_release>())
         .def("disconnect", &IDroneBackend::disconnect, py::call_guard<py::gil_scoped_release>())
         .def("is_connected", &IDroneBackend::isConnected)
         .def("emergency_stop", &IDroneBackend::emergencyStop,

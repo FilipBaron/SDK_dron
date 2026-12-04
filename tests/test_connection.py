@@ -30,7 +30,7 @@ def test_connect_and_disconnect():
 
     drone.connect(timeout=1.0)
     assert drone.is_connected() is True
-    mock_backend.connect.assert_called_once_with("radio://0/80/2M/E7E7E7E7E7")
+    mock_backend.connect.assert_called_once_with("radio://0/80/2M/E7E7E7E7E7", 1000)
 
     drone.disconnect()
     assert drone.is_connected() is False
@@ -38,17 +38,13 @@ def test_connect_and_disconnect():
 
 
 def test_connect_auto_scan_when_no_uri():
-    fake_device = _core.DroneInfo()
-    fake_device.uri = "radio://0/80/2M/E7E7E7E7E7"
-
     mock_backend = MagicMock(spec=_core.IDroneBackend)
-    mock_backend.scan.return_value = [fake_device]
 
     drone = Drone(backend=mock_backend)
     drone.connect(timeout=1.0)
 
-    mock_backend.scan.assert_called_once()
-    mock_backend.connect.assert_called_once_with("radio://0/80/2M/E7E7E7E7E7")
+    mock_backend.scan.assert_not_called()
+    mock_backend.connect.assert_called_once_with("", 1000)
 
 
 def test_connect_timeout():
