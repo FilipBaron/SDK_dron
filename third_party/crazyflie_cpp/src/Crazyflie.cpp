@@ -9,6 +9,8 @@
 #include "Crazyradio.h"
 #include "CrazyflieUSB.h"
 
+#include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <cstring>
 #include <stdexcept>
@@ -287,7 +289,7 @@ void Crazyflie::sendPing()
 }
 
 /**
- * Transmits any outgoing packets to the crazyflie.
+- Transmits any outgoing packets to the crazyflie.
  */
 void Crazyflie::transmitPackets()
 {
@@ -634,7 +636,8 @@ void Crazyflie::requestLogToc(bool forceNoCache)
   }
 
   // check if it is in the cache
-  std::string fileName = "log" + std::to_string(crc) + ".csv";
+  std::filesystem::create_directories(".cache");
+  std::string fileName = ".cache/log" + std::to_string(crc) + ".csv";
   std::ifstream infile(fileName);
 
   if (forceNoCache || !infile.good()) {
@@ -681,16 +684,19 @@ void Crazyflie::requestLogToc(bool forceNoCache)
     {
       // Atomic file write: write in temporary file first to avoid race conditions
       std::string fileNameTemp = fileName + ".tmp";
-      std::ofstream output(fileNameTemp);
-      output << "id,type,group,name" << std::endl;
-      for (const auto& entry : m_logTocEntries) {
-        output << std::to_string(entry.id) << ","
-               << std::to_string(entry.type) << ","
-               << entry.group << ","
-               << entry.name << std::endl;
+      {
+        std::ofstream output(fileNameTemp);
+        output << "id,type,group,name" << std::endl;
+        for (const auto& entry : m_logTocEntries) {
+          output << std::to_string(entry.id) << ","
+                 << std::to_string(entry.type) << ","
+                 << entry.group << ","
+                 << entry.name << std::endl;
+        }
       }
       // change the filename
-      rename(fileNameTemp.c_str(), fileName.c_str());
+      std::remove(fileName.c_str());
+      std::rename(fileNameTemp.c_str(), fileName.c_str());
     }
   } else {
     m_logger.info("Found variables in cache.");
@@ -745,7 +751,8 @@ void Crazyflie::requestParamToc(bool forceNoCache)
   }
 
   // check if it is in the cache
-  std::string fileName = "params" + std::to_string(crc) + ".csv";
+  std::filesystem::create_directories(".cache");
+  std::string fileName = ".cache/params" + std::to_string(crc) + ".csv";
   std::ifstream infile(fileName);
 
   if (forceNoCache || !infile.good()) {
@@ -810,17 +817,20 @@ void Crazyflie::requestParamToc(bool forceNoCache)
     {
       // Atomic file write: write in temporary file first to avoid race conditions
       std::string fileNameTemp = fileName + ".tmp";
-      std::ofstream output(fileNameTemp);
-      output << "id,type,readonly,group,name" << std::endl;
-      for (const auto& entry : m_paramTocEntries) {
-        output << std::to_string(entry.id) << ","
-               << std::to_string(entry.type) << ","
-               << std::to_string(entry.readonly) << ","
-               << entry.group << ","
-               << entry.name << std::endl;
+      {
+        std::ofstream output(fileNameTemp);
+        output << "id,type,readonly,group,name" << std::endl;
+        for (const auto& entry : m_paramTocEntries) {
+          output << std::to_string(entry.id) << ","
+                 << std::to_string(entry.type) << ","
+                 << std::to_string(entry.readonly) << ","
+                 << entry.group << ","
+                 << entry.name << std::endl;
+        }
       }
       // change the filename
-      rename(fileNameTemp.c_str(), fileName.c_str());
+      std::remove(fileName.c_str());
+      std::rename(fileNameTemp.c_str(), fileName.c_str());
     }
   } else {
     m_logger.info("Found variables in cache.");
@@ -1788,56 +1798,3 @@ void CrazyflieBroadcaster::sendExternalPoses(
   }
   // assert(numBytes == 0);
 }
-
-// void CrazyflieBroadcaster::setParam(
-//   uint8_t group,
-//   uint8_t id,
-//   Crazyflie::ParamType type,
-//   const Crazyflie::ParamValue& value) {
-
-//   switch (type) {
-//     case Crazyflie::ParamTypeUint8:
-//       {
-//         crtpParamWriteBroadcastRequest<uint8_t> request(group, id, value.valueUint8);
-//         sendPacket((const uint8_t*)&request, sizeof(request));
-//         break;
-//       }
-//     case Crazyflie::ParamTypeInt8:
-//       {
-//         crtpParamWriteBroadcastRequest<int8_t> request(group, id, value.valueInt8);
-//         sendPacket((const uint8_t*)&request, sizeof(request));
-//         break;
-//       }
-//     case Crazyflie::ParamTypeUint16:
-//       {
-//         crtpParamWriteBroadcastRequest<uint16_t> request(group, id, value.valueUint16);
-//         sendPacket((const uint8_t*)&request, sizeof(request));
-//         break;
-//       }
-//     case Crazyflie::ParamTypeInt16:
-//       {
-//         crtpParamWriteBroadcastRequest<int16_t> request(group, id, value.valueInt16);
-//         sendPacket((const uint8_t*)&request, sizeof(request));
-//         break;
-//       }
-//     case Crazyflie::ParamTypeUint32:
-//       {
-//         crtpParamWriteBroadcastRequest<uint32_t> request(group, id, value.valueUint32);
-//         sendPacket((const uint8_t*)&request, sizeof(request));
-//         break;
-//       }
-//     case Crazyflie::ParamTypeInt32:
-//       {
-//         crtpParamWriteBroadcastRequest<int32_t> request(group, id, value.valueInt32);
-//         sendPacket((const uint8_t*)&request, sizeof(request));
-//         break;
-//       }
-//     case Crazyflie::ParamTypeFloat:
-//       {
-//         crtpParamWriteBroadcastRequest<float> request(group, id, value.valueFloat);
-//         sendPacket((const uint8_t*)&request, sizeof(request));
-//         break;
-//       }
-//   }
-//   // TODO: technically we should update the internal copy of the value of each CF object
-// }
