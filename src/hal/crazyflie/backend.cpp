@@ -13,25 +13,26 @@ void CrazyflieBackend::connect(const std::string& uri) {
     connection_.connect(uri);
 }
 
-void CrazyflieBackend::disconnect() {
-    connection_.disconnect();
-}
 
 bool CrazyflieBackend::isConnected() const {
     return connection_.isConnected();
 }
 
+void CrazyflieBackend::disconnect() {
+    flight_.stopMotors();
+    connection_.disconnect();
+}
+
 void CrazyflieBackend::startMotors() {
-    throw std::logic_error("Not implemented yet");
+    flight_.startMotors();
 }
 
 void CrazyflieBackend::stopMotors() {
-    throw std::logic_error("Not implemented yet");
+    flight_.stopMotors();
 }
 
 void CrazyflieBackend::emergencyStop() {
-    connection_.withCrazyflie([](Crazyflie& cf) { cf.emergencyStop(); },
-                              /*require_connected=*/false);
+    flight_.emergencyStop();
 }
 
 void CrazyflieBackend::stopAndHover() {
