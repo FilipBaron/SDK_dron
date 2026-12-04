@@ -11,8 +11,8 @@ std::vector<DroneInfo> CrazyflieBackend::scan(uint8_t start_channel, uint8_t end
 
 void CrazyflieBackend::connect(const std::string& uri) {
     connection_.connect(uri);
+    telemetry_.start();
 }
-
 
 bool CrazyflieBackend::isConnected() const {
     return connection_.isConnected();
@@ -20,6 +20,7 @@ bool CrazyflieBackend::isConnected() const {
 
 void CrazyflieBackend::disconnect() {
     flight_.stopMotors();
+    telemetry_.stop();
     connection_.disconnect();
 }
 

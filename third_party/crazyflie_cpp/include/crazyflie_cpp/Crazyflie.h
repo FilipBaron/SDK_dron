@@ -804,7 +804,10 @@ public:
 
   ~LogBlockGeneric()
   {
-    stop();
+    try {
+      stop();
+    } catch (...) {
+    }
     m_cf->unregisterLogBlock(m_id);
   }
 

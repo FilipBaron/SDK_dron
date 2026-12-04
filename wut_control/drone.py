@@ -214,7 +214,17 @@ class Drone:
 
     def get_lidar_distances(self) -> dict[str, float]:
         """Returns the current distances measured by the lidars."""
-        pass
+        if not self.is_connected():
+            raise RuntimeError("Drone is not connected.")
+        lidars = self._backend.get_telemetry().lidars
+        return {
+            "front": lidars.front,
+            "back": lidars.back,
+            "left": lidars.left,
+            "right": lidars.right,
+            "up": lidars.up,
+            "down": lidars.down,
+        }
 
     def get_camera_frame(self):
         """Provides the current video frame from the camera stream."""
