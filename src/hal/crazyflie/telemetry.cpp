@@ -44,12 +44,14 @@ TelemetryState CrazyflieTelemetry::getTelemetry() const {
             (state.battery_voltage - kBatteryEmptyV) / (kBatteryFullV - kBatteryEmptyV) * 100.0f,
             0.0f, 100.0f);
 
-        // Jeśli dron przeszedł procedurę startową i odpowiada na CRTP, IMU jest sprawne.
         state.sensors.imu_ok = true;
         state.sensors.flow_or_lighthouse_ok =
             readUint8ParamOrZero(cf, "deck", "bcFlow2") == 1 ||
             readUint8ParamOrZero(cf, "deck", "bcFlow") == 1 ||
-            readUint8ParamOrZero(cf, "deck", "bcLighthouse4") == 1;
+            readUint8ParamOrZero(cf, "deck", "bcLighthouse4") == 1 ||
+            readUint8ParamOrZero(cf, "deck", "bcZRanger2") == 1 ||
+            readUint8ParamOrZero(cf, "deck", "bcZRanger") == 1 ||
+            readUint8ParamOrZero(cf, "deck", "bcAI") == 1;
         state.sensors.multiranger_ok = readUint8ParamOrZero(cf, "deck", "bcMultiranger") == 1;
 
         state.last_ack_ms = nowMs();
