@@ -74,8 +74,6 @@ Wymagania: Windows 10/11, Python 3.12-3.13, kompilator C++, Visual Studio Build 
 git clone <URL_REPOZYTORIUM>
 cd SDK_dron
 
-vcpkg install libusb:x64-windows
-
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 
