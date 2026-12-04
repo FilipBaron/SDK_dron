@@ -81,6 +81,10 @@ PYBIND11_MODULE(_core, m) {
         .def("land", &IDroneBackend::land, py::arg("velocity") = 0.2f,
              py::call_guard<py::gil_scoped_release>())
         .def("get_telemetry", &IDroneBackend::getTelemetry,
+             py::call_guard<py::gil_scoped_release>())
+        .def("start_motors", &IDroneBackend::startMotors,
+             py::call_guard<py::gil_scoped_release>())
+        .def("stop_motors", &IDroneBackend::stopMotors,
              py::call_guard<py::gil_scoped_release>());
 
     py::class_<CrazyflieBackend, IDroneBackend>(m, "CrazyflieBackend").def(py::init<>());

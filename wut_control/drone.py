@@ -11,7 +11,7 @@ class Drone:
     Provides flight control, sensor readings, and camera feed access from a single class.
     """
 
-    MIN_FLIGHT_BATTERY_V = 3.7
+    MIN_FLIGHT_BATTERY_V = 3.5
 
     def __init__(
         self,
@@ -140,13 +140,13 @@ class Drone:
             "ready_to_fly": self._is_telemetry_ready(telemetry),
         }
 
-    def start_motors(self):
+    def start_motors(self) -> None:
         """Spins up the motors to idle speed without taking off."""
-        pass
+        self._backend.start_motors()
 
-    def stop_motors(self):
+    def stop_motors(self) -> None:
         """Stops the motors gracefully."""
-        pass
+        self._backend.stop_motors()
 
     def emergency_stop(self) -> None:
         """
