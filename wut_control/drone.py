@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import time
-
 from . import _core
 
 
@@ -11,16 +9,16 @@ class Drone:
     Provides flight control, sensor readings, and camera feed access from a single class.
     """
 
-    MIN_FLIGHT_BATTERY_V = 3.5
-
     def __init__(
-        self,
-        uri: str | None = None,
-        backend: _core.IDroneBackend | None = None,
+            self,
+            uri: str | None = None,
+            backend: _core.IDroneBackend | None = None,
     ) -> None:
         self._uri = uri
-        self._backend: _core.IDroneBackend = (
-            backend if backend is not None else _core.CrazyflieBackend()
+        self._controller = (
+            _core.DroneController(backend)
+            if backend is not None
+            else _core.DroneController.create_default()
         )
 
     def __enter__(self) -> Drone:
@@ -35,33 +33,24 @@ class Drone:
                 pass
 
     @staticmethod
-    def _sensors_to_dict(telemetry: _core.TelemetryState) -> dict[str, bool]:
-        sensors = telemetry.sensors
+    def _sensors_to_dict(sensors: _core.SensorStatus) -> dict[str, bool]:
         return {
             "imu_ok": sensors.imu_ok,
             "flow_or_lighthouse_ok": sensors.flow_or_lighthouse_ok,
             "multiranger_ok": sensors.multiranger_ok,
         }
 
-    def _is_telemetry_ready(self, telemetry: _core.TelemetryState) -> bool:
-        return (
-            telemetry.battery_voltage >= self.MIN_FLIGHT_BATTERY_V
-            and telemetry.sensors.imu_ok
-            and telemetry.sensors.flow_or_lighthouse_ok
-        )
-
     @staticmethod
     def scan_for_devices(
-        start_channel: int = 0,
-        end_channel: int = 125,
-        address: int = 0xE7E7E7E7E7,
+            start_channel: int = 0,
+            end_channel: int = 125,
+            address: int = 0xE7E7E7E7E7,
     ) -> list[str]:
         """
         Scans the environment for available drones.
         Returns a list of found interfaces/URIs (e.g., 'radio://0/80/2M/E7E7E7E7E7').
         """
-        scanner = _core.CrazyflieBackend()
-        found = scanner.scan(start_channel, end_channel, address)
+        found = _core.DroneController.scan_for_devices(start_channel, end_channel, address)
         return [device.uri for device in found]
 
     def connect(self, uri: str | None = None, timeout: float = 10.0) -> None:
@@ -73,7 +62,7 @@ class Drone:
         timeout_ms = int(timeout * 1000)
 
         try:
-            self._backend.connect(target_uri, timeout_ms)
+            self._controller.connect(target_uri, timeout_ms)
         except RuntimeError as exc:
             raise TimeoutError(str(exc)) from exc
 
@@ -82,132 +71,73 @@ class Drone:
 
     def disconnect(self) -> None:
         """Safely terminates the connection with the drone."""
-        self._backend.disconnect()
+        self._controller.disconnect()
 
     def is_connected(self) -> bool:
         """Returns the current connection status."""
-        return self._backend.is_connected()
+        return self._controller.is_connected()
 
     def connection(self) -> _core.IDroneBackend:
         """Direct access to the underlying backend (e.g. for swarm logic)."""
-        return self._backend
+        return self._controller.backend
 
     def get_battery_level(self) -> float:
         """Returns the current battery voltage in volts."""
-        return self._backend.get_telemetry().battery_voltage
+        return self._controller.get_telemetry().battery_voltage
 
     def get_sensor_status(self) -> dict[str, bool]:
         """Returns the operational status of individual sensors (e.g., IMU, lidar)."""
-        return self._sensors_to_dict(self._backend.get_telemetry())
+        return self._sensors_to_dict(self._controller.get_telemetry().sensors)
 
     def is_ready_to_fly(self) -> bool:
         """
         Evaluates if the drone is ready for takeoff.
         Checks connection status, battery levels, and sensor health.
         """
-        if not self.is_connected():
-            return False
-        return self._is_telemetry_ready(self._backend.get_telemetry())
+        return self._controller.is_ready_to_fly()
 
     def health_check(self) -> dict:
         """Aggregates full telemetry and system health parameters."""
-        if not self.is_connected():
-            return {
-                "connected": False,
-                "battery": 0.0,
-                "sensors": {
-                    "imu_ok": False,
-                    "flow_or_lighthouse_ok": False,
-                    "multiranger_ok": False,
-                },
-                "ready_to_fly": False,
-            }
-
-        telemetry = self._backend.get_telemetry()
+        status = self._controller.health_check()
         return {
-            "connected": True,
-            "battery": telemetry.battery_voltage,
-            "sensors": self._sensors_to_dict(telemetry),
-            "ready_to_fly": self._is_telemetry_ready(telemetry),
+            "connected": status.connected,
+            "battery": status.battery_voltage,
+            "sensors": self._sensors_to_dict(status.sensors),
+            "ready_to_fly": status.ready_to_fly,
         }
 
     def start_motors(self) -> None:
         """Spins up the motors to idle speed without taking off."""
-        self._backend.start_motors()
+        self._controller.start_motors()
 
     def stop_motors(self) -> None:
         """Stops the motors gracefully."""
-        self._backend.stop_motors()
+        self._controller.stop_motors()
 
     def emergency_stop(self) -> None:
         """
         EMERGENCY KILL SWITCH.
         Immediately cuts all power to the motors. The drone will fall.
         """
-        self._backend.emergency_stop()
+        self._controller.emergency_stop()
 
     def stop(self) -> None:
         """
         Halts all current movement commands and forces the drone to hover in place.
         """
-        self._backend.stop_and_hover()
+        self._controller.stop_and_hover()
 
     def takeoff(self, target_height: float = 0.5, velocity: float = 0.2) -> None:
         """Sends the takeoff command and ascends to the specified target height."""
-        if not self.is_ready_to_fly():
-            raise RuntimeError("Drone is not ready to fly. Run health_check() for details.")
-        self._backend.takeoff(target_height, velocity)
+        self._controller.takeoff(target_height, velocity)
 
     def land(self, velocity: float = 0.2) -> None:
         """Sends the safe landing command."""
-        self._backend.land(velocity)
-
-    def set_altitude(self, target_height: float, velocity: float = 0.2):
-        """Ascends or descends to the specified altitude."""
-        pass
-
-    def rotate(self, degrees: float, angular_velocity: float = 50.0):
-        """
-        Rotates the drone around its Z axis (yaw).
-        Useful for panning the camera.
-        """
-        pass
-
-    def go_to_position(self, x: float, y: float, z: float, velocity: float = 0.2):
-        """
-        Moves the drone to a specific (X, Y, Z) coordinate in the current coordinate system,
-        without needing to calculate relative distances.
-        """
-        pass
-
-    def move_by_vector(self, dx: float, dy: float, dz: float, velocity: float = 0.2):
-        """
-        Moves the drone by a specified vector (dx, dy, dz) in meters relative to its current
-        position.
-        """
-        pass
-
-    def go_forward(self, distance: float, velocity: float = 0.2):
-        """Flies forward by the specified distance in meters."""
-        pass
-
-    def go_backward(self, distance: float, velocity: float = 0.2):
-        """Flies backward by the specified distance in meters."""
-        pass
-
-    def go_left(self, distance: float, velocity: float = 0.2):
-        """Flies left by the specified distance in meters."""
-        pass
-
-    def go_right(self, distance: float, velocity: float = 0.2):
-        """Flies right by the specified distance in meters."""
-        pass
+        self._controller.land(velocity)
 
     def get_lidar_distances(self) -> dict[str, float]:
-        """Returns the current distances measured by the lidars."""
-        if not self.is_connected():
-            raise RuntimeError("Drone is not connected.")
-        lidars = self._backend.get_telemetry().lidars
+        """Returns the current distances measured by the lidars in meters."""
+        lidars = self._controller.get_lidar_readings()
         return {
             "front": lidars.front,
             "back": lidars.back,
@@ -216,14 +146,3 @@ class Drone:
             "up": lidars.up,
             "down": lidars.down,
         }
-
-    def get_camera_frame(self):
-        """Provides the current video frame from the camera stream."""
-        pass
-
-    def get_estimated_position(self) -> tuple[float, float, float]:
-        """Returns the estimated position of the drone (X, Y, Z)."""
-        pass
-
-    def hello(self) -> None:
-        _core.hello_drone()
