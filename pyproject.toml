@@ -16,6 +16,11 @@ dependencies = [
 [tool.scikit-build]
 wheel.packages = ["wut_control"]
 cmake.build-type = "Release"
+build-dir = "build/{wheel_tag}"
+editable.rebuild = true
+
+[tool.scikit-build.cmake.define]
+FETCHCONTENT_UPDATES_DISCONNECTED = "ON"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
