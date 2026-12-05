@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "core/drone_controller.hpp"
+#include "core/safety_layer.hpp"
 #include "hal/crazyflie/backend.hpp"
 #include "hal/i_drone_backend.hpp"
 #include "hal/types.hpp"
@@ -16,6 +17,9 @@ using namespace wut_control::hal;
 using wut_control::core::DroneController;
 using wut_control::core::FlightMode;
 using wut_control::core::HealthStatus;
+using wut_control::core::SafetyConfig;
+using wut_control::core::SafetyLayer;
+using wut_control::core::SafetyStatus;
 
 namespace {
 
@@ -175,6 +179,50 @@ PYBIND11_MODULE(_core, m) {
         .def_readwrite("sensors", &HealthStatus::sensors)
         .def_readwrite("ready_to_fly", &HealthStatus::ready_to_fly);
 
+    py::class_<SafetyConfig>(m, "SafetyConfig")
+        .def(py::init<>())
+        .def_readwrite("enabled", &SafetyConfig::enabled)
+        .def_readwrite("warn_distance_m", &SafetyConfig::warn_distance_m)
+        .def_readwrite("stop_distance_m", &SafetyConfig::stop_distance_m)
+        .def_readwrite("repulsion_distance_m", &SafetyConfig::repulsion_distance_m)
+        .def_readwrite("max_repulsion_velocity_mps", &SafetyConfig::max_repulsion_velocity_mps)
+        .def_readwrite("max_accel_mps2", &SafetyConfig::max_accel_mps2)
+        .def_readwrite("min_ceiling_clearance_m", &SafetyConfig::min_ceiling_clearance_m)
+        .def_readwrite("min_floor_clearance_m", &SafetyConfig::min_floor_clearance_m)
+        .def_readwrite("max_lidar_age_ms", &SafetyConfig::max_lidar_age_ms)
+        .def_readwrite("require_multiranger", &SafetyConfig::require_multiranger);
+
+    py::class_<SafetyStatus>(m, "SafetyStatus")
+        .def(py::init<>())
+        .def_readwrite("active", &SafetyStatus::active)
+        .def_readwrite("front_blocked", &SafetyStatus::front_blocked)
+        .def_readwrite("back_blocked", &SafetyStatus::back_blocked)
+        .def_readwrite("left_blocked", &SafetyStatus::left_blocked)
+        .def_readwrite("right_blocked", &SafetyStatus::right_blocked)
+        .def_readwrite("up_blocked", &SafetyStatus::up_blocked)
+        .def_readwrite("down_blocked", &SafetyStatus::down_blocked)
+        .def_readwrite("stale_lidar_data", &SafetyStatus::stale_lidar_data)
+        .def_readwrite("filtered_lidars", &SafetyStatus::filtered_lidars)
+        .def_readwrite("last_safe_command", &SafetyStatus::last_safe_command);
+
+    py::class_<SafetyLayer>(m, "SafetyLayer")
+        .def(py::init<SafetyConfig>(), py::arg("config") = SafetyConfig{})
+        .def("set_config", &SafetyLayer::setConfig, py::arg("config"))
+        .def("config", &SafetyLayer::config)
+        .def("status", &SafetyLayer::status)
+        .def("reset", &SafetyLayer::reset)
+        .def("check_takeoff", &SafetyLayer::checkTakeoff, py::arg("target_height"),
+             py::arg("lidars"))
+        .def("filter_command",
+             py::overload_cast<const VelocityCommand&, const LidarReadings&, FlightMode, float>(
+                 &SafetyLayer::filterCommand),
+             py::arg("desired"), py::arg("lidars"), py::arg("mode"), py::arg("dt_s"))
+        .def("filter_command",
+             py::overload_cast<const VelocityCommand&, const LidarReadings&, FlightMode, float,
+                               uint64_t>(&SafetyLayer::filterCommand),
+             py::arg("desired"), py::arg("lidars"), py::arg("mode"), py::arg("dt_s"),
+             py::arg("now_ms"));
+
     py::class_<IDroneBackend, PyIDroneBackend, std::shared_ptr<IDroneBackend>>(m, "IDroneBackend")
         .def(py::init<>())
         .def("scan", &IDroneBackend::scan, py::arg("start_channel") = 0,
@@ -240,6 +288,9 @@ PYBIND11_MODULE(_core, m) {
              py::call_guard<py::gil_scoped_release>())
         .def("health_check", &DroneController::healthCheck,
              py::call_guard<py::gil_scoped_release>())
+        .def("set_safety_config", &DroneController::setSafetyConfig, py::arg("config"))
+        .def("safety_config", &DroneController::safetyConfig)
+        .def("safety_status", &DroneController::safetyStatus)
         .def("start_motors", &DroneController::startMotors,
              py::call_guard<py::gil_scoped_release>())
         .def("stop_motors", &DroneController::stopMotors, py::call_guard<py::gil_scoped_release>())

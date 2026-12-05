@@ -9,17 +9,11 @@
 #include <string>
 #include <thread>
 
+#include "core/safety_layer.hpp"
 #include "hal/i_drone_backend.hpp"
 #include "hal/types.hpp"
 
 namespace wut_control::core {
-
-enum class FlightMode {
-    Grounded,
-    Hover,
-    Moving,
-    Landing,
-};
 
 struct HealthStatus {
     bool connected = false;
@@ -60,6 +54,10 @@ public:
     [[nodiscard]] FlightMode flightMode() const;
     [[nodiscard]] float targetAltitude() const;
 
+    void setSafetyConfig(const SafetyConfig& config);
+    [[nodiscard]] SafetyConfig safetyConfig() const;
+    [[nodiscard]] SafetyStatus safetyStatus() const;
+
     void setSetpointFilter(SetpointFilter filter);
 
     void startMotors();
@@ -74,7 +72,8 @@ public:
     void rotate(float degrees, float angular_velocity = kDefaultAngularVelocityDegS);
 
 private:
-    static bool evaluateTelemetryReadiness(const hal::TelemetryState& telemetry) noexcept;
+    static bool evaluateTelemetryReadiness(const hal::TelemetryState& telemetry,
+                                           const SafetyConfig& safety_config) noexcept;
 
     void startControlLoop(float initial_z);
     void stopControlLoop();
@@ -82,6 +81,7 @@ private:
     void requireConnectedAndAirborne() const;
 
     std::shared_ptr<hal::IDroneBackend> backend_;
+    SafetyLayer safety_layer_;
 
     mutable std::mutex control_mutex_;
     std::condition_variable control_cv_;

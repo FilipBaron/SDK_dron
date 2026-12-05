@@ -171,3 +171,60 @@ class Drone:
             "up": lidars.up,
             "down": lidars.down,
         }
+
+    def get_safety_config(self) -> dict[str, object]:
+        """Returns the active obstacle-avoidance safety layer configuration."""
+        cfg = self._controller.safety_config()
+        return {
+            "enabled": cfg.enabled,
+            "warn_distance_m": cfg.warn_distance_m,
+            "stop_distance_m": cfg.stop_distance_m,
+            "repulsion_distance_m": cfg.repulsion_distance_m,
+            "max_repulsion_velocity_mps": cfg.max_repulsion_velocity_mps,
+            "max_accel_mps2": cfg.max_accel_mps2,
+            "min_ceiling_clearance_m": cfg.min_ceiling_clearance_m,
+            "min_floor_clearance_m": cfg.min_floor_clearance_m,
+            "max_lidar_age_ms": cfg.max_lidar_age_ms,
+            "require_multiranger": cfg.require_multiranger,
+        }
+
+    def set_safety_config(self, **kwargs: object) -> None:
+        """Updates one or more parameters of the safety layer configuration."""
+        cfg = self._controller.safety_config()
+        for key, value in kwargs.items():
+            if not hasattr(cfg, key):
+                raise ValueError(f"Unknown safety config parameter: '{key}'")
+            setattr(cfg, key, value)
+        self._controller.set_safety_config(cfg)
+
+    def get_safety_status(self) -> dict[str, object]:
+        """Returns the latest safety layer state and obstacle intervention flags."""
+        status = self._controller.safety_status()
+        lidars = status.filtered_lidars
+        cmd = status.last_safe_command
+        return {
+            "active": status.active,
+            "stale_lidar_data": status.stale_lidar_data,
+            "blocked": {
+                "front": status.front_blocked,
+                "back": status.back_blocked,
+                "left": status.left_blocked,
+                "right": status.right_blocked,
+                "up": status.up_blocked,
+                "down": status.down_blocked,
+            },
+            "filtered_lidars": {
+                "front": lidars.front,
+                "back": lidars.back,
+                "left": lidars.left,
+                "right": lidars.right,
+                "up": lidars.up,
+                "down": lidars.down,
+            },
+            "last_safe_command": {
+                "vx": cmd.vx,
+                "vy": cmd.vy,
+                "vz": cmd.vz,
+                "yaw_rate": cmd.yaw_rate,
+            },
+        }

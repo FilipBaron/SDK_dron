@@ -39,6 +39,7 @@ void DroneController::connect(const std::string& uri, uint32_t timeout_ms) {
 
 void DroneController::disconnect() {
     stopControlLoop();
+    safety_layer_.reset();
     {
         std::lock_guard lock(control_mutex_);
         flight_mode_ = FlightMode::Grounded;
@@ -52,9 +53,12 @@ bool DroneController::isConnected() const {
     return backend_->isConnected();
 }
 
-bool DroneController::evaluateTelemetryReadiness(const hal::TelemetryState& telemetry) noexcept {
+bool DroneController::evaluateTelemetryReadiness(const hal::TelemetryState& telemetry,
+                                                 const SafetyConfig& safety_config) noexcept {
+    const bool multiranger_ready = !(safety_config.enabled && safety_config.require_multiranger) ||
+                                   telemetry.sensors.multiranger_ok;
     return telemetry.battery_voltage >= kMinFlightBatteryV && telemetry.sensors.imu_ok &&
-           telemetry.sensors.flow_or_lighthouse_ok;
+           telemetry.sensors.flow_or_lighthouse_ok && multiranger_ready;
 }
 
 hal::TelemetryState DroneController::getTelemetry() const {
@@ -75,7 +79,7 @@ bool DroneController::isReadyToFly() const {
     if (!backend_->isConnected()) {
         return false;
     }
-    return evaluateTelemetryReadiness(backend_->getTelemetry());
+    return evaluateTelemetryReadiness(backend_->getTelemetry(), safety_layer_.config());
 }
 
 HealthStatus DroneController::healthCheck() const {
@@ -88,7 +92,7 @@ HealthStatus DroneController::healthCheck() const {
     status.connected = true;
     status.battery_voltage = telemetry.battery_voltage;
     status.sensors = telemetry.sensors;
-    status.ready_to_fly = evaluateTelemetryReadiness(telemetry);
+    status.ready_to_fly = evaluateTelemetryReadiness(telemetry, safety_layer_.config());
     return status;
 }
 
@@ -100,6 +104,18 @@ FlightMode DroneController::flightMode() const {
 float DroneController::targetAltitude() const {
     std::lock_guard lock(control_mutex_);
     return target_z_;
+}
+
+void DroneController::setSafetyConfig(const SafetyConfig& config) {
+    safety_layer_.setConfig(config);
+}
+
+SafetyConfig DroneController::safetyConfig() const {
+    return safety_layer_.config();
+}
+
+SafetyStatus DroneController::safetyStatus() const {
+    return safety_layer_.status();
 }
 
 void DroneController::setSetpointFilter(SetpointFilter filter) {
@@ -120,6 +136,7 @@ void DroneController::startMotors() {
 
 void DroneController::stopMotors() {
     stopControlLoop();
+    safety_layer_.reset();
     {
         std::lock_guard lock(control_mutex_);
         flight_mode_ = FlightMode::Grounded;
@@ -131,6 +148,7 @@ void DroneController::stopMotors() {
 
 void DroneController::emergencyStop() {
     stopControlLoop();
+    safety_layer_.reset();
     {
         std::lock_guard lock(control_mutex_);
         flight_mode_ = FlightMode::Grounded;
@@ -166,7 +184,10 @@ void DroneController::takeoff(float target_height, float velocity) {
         throw std::invalid_argument("target_height must be greater than 0");
     }
 
+    safety_layer_.checkTakeoff(target_height, backend_->getLidarReadings());
+
     stopControlLoop();
+    safety_layer_.reset();
     backend_->takeoff(target_height, velocity);
     startControlLoop(target_height);
 }
@@ -181,6 +202,7 @@ void DroneController::land(float velocity) {
     try {
         backend_->land(velocity);
     } catch (...) {
+        safety_layer_.reset();
         std::lock_guard lock(control_mutex_);
         flight_mode_ = FlightMode::Grounded;
         target_z_ = 0.0f;
@@ -188,6 +210,7 @@ void DroneController::land(float velocity) {
         throw;
     }
 
+    safety_layer_.reset();
     std::lock_guard lock(control_mutex_);
     flight_mode_ = FlightMode::Grounded;
     target_z_ = 0.0f;
@@ -345,8 +368,10 @@ void DroneController::controlLoop() {
 
         try {
             const hal::LidarReadings lidars = backend_->getLidarReadings();
+            const hal::VelocityCommand safe_cmd =
+                safety_layer_.filterCommand(desired, lidars, mode, kControlLoopDtS);
             const hal::VelocityCommand command =
-                filter ? filter(desired, lidars, mode, kControlLoopDtS) : desired;
+                filter ? filter(safe_cmd, lidars, mode, kControlLoopDtS) : safe_cmd;
 
             const float next_z =
                 std::clamp(current_z + command.vz * kControlLoopDtS, kMinAltitudeM, kMaxAltitudeM);
