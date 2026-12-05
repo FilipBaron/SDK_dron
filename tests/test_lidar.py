@@ -1,3 +1,4 @@
+import math
 from unittest.mock import MagicMock
 
 import pytest
@@ -45,6 +46,15 @@ class FakeBackend(_core.IDroneBackend):
         pass
 
 
+class FastLidarBackend(FakeBackend):
+    def __init__(self) -> None:
+        super().__init__()
+        self._lidars = _core.LidarReadings()
+
+    def get_lidar_readings(self) -> _core.LidarReadings:
+        return self._lidars
+
+
 def make_mock_backend() -> FakeBackend:
     backend = FakeBackend()
     backend.is_connected = MagicMock(wraps=backend.is_connected)
@@ -60,6 +70,7 @@ def test_get_lidar_distances_returns_all_directions():
     telemetry.lidars.right = 1.0
     telemetry.lidars.up = 3.0
     telemetry.lidars.down = 0.4
+    telemetry.lidars.updated_ms = 12345
 
     mock_backend = make_mock_backend()
     mock_backend.is_connected.return_value = True
@@ -81,6 +92,23 @@ def test_get_lidar_distances_returns_all_directions():
     mock_backend.get_telemetry.assert_called_once()
 
 
+def test_get_lidar_distances_uses_fast_path_without_full_telemetry():
+    backend = FastLidarBackend()
+    backend._connected = True
+    backend._lidars.front = 0.8
+    backend._lidars.updated_ms = 999
+    backend.get_telemetry = MagicMock(wraps=backend.get_telemetry)
+    backend.get_lidar_readings = MagicMock(wraps=backend.get_lidar_readings)
+
+    drone = Drone(uri="radio://0/80/2M/E7E7E7E7E7", backend=backend)
+    distances = drone.get_lidar_distances()
+
+    assert distances["front"] == pytest.approx(0.8)
+    assert math.isnan(distances["back"])
+    backend.get_lidar_readings.assert_called_once()
+    backend.get_telemetry.assert_not_called()
+
+
 def test_get_lidar_distances_raises_when_disconnected():
     mock_backend = make_mock_backend()
     mock_backend.is_connected.return_value = False
@@ -93,18 +121,19 @@ def test_get_lidar_distances_raises_when_disconnected():
     mock_backend.get_telemetry.assert_not_called()
 
 
-def test_get_lidar_distances_default_values():
+def test_get_lidar_distances_default_values_are_nan():
     mock_backend = make_mock_backend()
     mock_backend.is_connected.return_value = True
     mock_backend.get_telemetry.return_value = _core.TelemetryState()
 
     drone = Drone(uri="radio://0/80/2M/E7E7E7E7E7", backend=mock_backend)
+    distances = drone.get_lidar_distances()
 
-    assert drone.get_lidar_distances() == {
-        "front": 0.0,
-        "back": 0.0,
-        "left": 0.0,
-        "right": 0.0,
-        "up": 0.0,
-        "down": 0.0,
-    }
+    assert set(distances.keys()) == {"front", "back", "left", "right", "up", "down"}
+    for direction, value in distances.items():
+        assert math.isnan(value), f"Expected NaN for {direction}, got {value}"
+        assert _core.LidarReadings.has_reading(value) is False
+
+    assert _core.LidarReadings().updated_ms == 0
+    assert _core.LidarReadings.has_reading(0.5) is True
+    assert _core.LidarReadings.has_reading(math.inf) is True

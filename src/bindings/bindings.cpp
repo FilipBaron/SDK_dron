@@ -1,9 +1,9 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
-#include <iostream>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/drone_controller.hpp"
@@ -14,9 +14,23 @@
 namespace py = pybind11;
 using namespace wut_control::hal;
 using wut_control::core::DroneController;
+using wut_control::core::FlightMode;
 using wut_control::core::HealthStatus;
 
 namespace {
+
+struct GilReleasingDeleter {
+    void operator()(DroneController* ptr) const noexcept {
+        if (Py_IsInitialized() != 0 && PyGILState_Check() != 0) {
+            py::gil_scoped_release release;
+            delete ptr;
+        } else {
+            delete ptr;
+        }
+    }
+};
+
+using DroneControllerPtr = std::unique_ptr<DroneController, GilReleasingDeleter>;
 
 class PyIDroneBackend : public IDroneBackend {
 public:
@@ -60,6 +74,11 @@ public:
         PYBIND11_OVERRIDE_PURE_NAME(TelemetryState, IDroneBackend, "get_telemetry", getTelemetry);
     }
 
+    LidarReadings getLidarReadings() const override {
+        PYBIND11_OVERRIDE_NAME(LidarReadings, IDroneBackend, "get_lidar_readings",
+                               getLidarReadings);
+    }
+
     void startMotors() override {
         PYBIND11_OVERRIDE_PURE_NAME(void, IDroneBackend, "start_motors", startMotors);
     }
@@ -74,12 +93,17 @@ public:
     }
 
     void moveByVector(float dx, float dy, float dz, float yaw_rate, float velocity) override {
-        PYBIND11_OVERRIDE_PURE_NAME(void, IDroneBackend, "move_by_vector", moveByVector, dx, dy,
-                                    dz, yaw_rate, velocity);
+        PYBIND11_OVERRIDE_PURE_NAME(void, IDroneBackend, "move_by_vector", moveByVector, dx, dy, dz,
+                                    yaw_rate, velocity);
     }
 
     void rotate(float degrees, float angular_velocity) override {
         PYBIND11_OVERRIDE_PURE(void, IDroneBackend, rotate, degrees, angular_velocity);
+    }
+
+    void sendHoverSetpoint(float vx, float vy, float yaw_rate, float z) override {
+        PYBIND11_OVERRIDE_NAME(void, IDroneBackend, "send_hover_setpoint", sendHoverSetpoint, vx,
+                               vy, yaw_rate, z);
     }
 };
 
@@ -112,7 +136,22 @@ PYBIND11_MODULE(_core, m) {
         .def_readwrite("left", &LidarReadings::left)
         .def_readwrite("right", &LidarReadings::right)
         .def_readwrite("up", &LidarReadings::up)
-        .def_readwrite("down", &LidarReadings::down);
+        .def_readwrite("down", &LidarReadings::down)
+        .def_readwrite("updated_ms", &LidarReadings::updated_ms)
+        .def_static("has_reading", &LidarReadings::hasReading, py::arg("distance"));
+
+    py::class_<VelocityCommand>(m, "VelocityCommand")
+        .def(py::init<>())
+        .def_readwrite("vx", &VelocityCommand::vx)
+        .def_readwrite("vy", &VelocityCommand::vy)
+        .def_readwrite("vz", &VelocityCommand::vz)
+        .def_readwrite("yaw_rate", &VelocityCommand::yaw_rate);
+
+    py::enum_<FlightMode>(m, "FlightMode")
+        .value("GROUNDED", FlightMode::Grounded)
+        .value("HOVER", FlightMode::Hover)
+        .value("MOVING", FlightMode::Moving)
+        .value("LANDING", FlightMode::Landing);
 
     py::class_<SensorStatus>(m, "SensorStatus")
         .def(py::init<>())
@@ -141,8 +180,8 @@ PYBIND11_MODULE(_core, m) {
         .def("scan", &IDroneBackend::scan, py::arg("start_channel") = 0,
              py::arg("end_channel") = 125, py::arg("address") = 0xE7E7E7E7E7ULL,
              py::call_guard<py::gil_scoped_release>())
-        .def("connect", &IDroneBackend::connect, py::arg("uri") = "",
-             py::arg("timeout_ms") = 10000, py::call_guard<py::gil_scoped_release>())
+        .def("connect", &IDroneBackend::connect, py::arg("uri") = "", py::arg("timeout_ms") = 10000,
+             py::call_guard<py::gil_scoped_release>())
         .def("disconnect", &IDroneBackend::disconnect, py::call_guard<py::gil_scoped_release>())
         .def("is_connected", &IDroneBackend::isConnected)
         .def("emergency_stop", &IDroneBackend::emergencyStop,
@@ -155,20 +194,28 @@ PYBIND11_MODULE(_core, m) {
              py::call_guard<py::gil_scoped_release>())
         .def("get_telemetry", &IDroneBackend::getTelemetry,
              py::call_guard<py::gil_scoped_release>())
-        .def("start_motors", &IDroneBackend::startMotors,
+        .def("get_lidar_readings", &IDroneBackend::getLidarReadings,
              py::call_guard<py::gil_scoped_release>())
-        .def("stop_motors", &IDroneBackend::stopMotors,
-             py::call_guard<py::gil_scoped_release>());
+        .def("send_hover_setpoint", &IDroneBackend::sendHoverSetpoint, py::arg("vx"), py::arg("vy"),
+             py::arg("yaw_rate"), py::arg("z"), py::call_guard<py::gil_scoped_release>())
+        .def("start_motors", &IDroneBackend::startMotors, py::call_guard<py::gil_scoped_release>())
+        .def("stop_motors", &IDroneBackend::stopMotors, py::call_guard<py::gil_scoped_release>());
 
     py::class_<CrazyflieBackend, IDroneBackend, std::shared_ptr<CrazyflieBackend>>(
         m, "CrazyflieBackend")
         .def(py::init<>());
 
-    py::class_<DroneController>(m, "DroneController")
-        .def(py::init<std::shared_ptr<IDroneBackend>>(), py::arg("backend"))
+    py::class_<DroneController, DroneControllerPtr>(m, "DroneController")
+        .def(py::init([](std::shared_ptr<IDroneBackend> backend) {
+                 return DroneControllerPtr(new DroneController(std::move(backend)));
+             }),
+             py::arg("backend"))
         .def_static(
             "create_default",
-            []() { return DroneController(std::make_shared<CrazyflieBackend>()); },
+            []() {
+                return DroneControllerPtr(
+                    new DroneController(std::make_shared<CrazyflieBackend>()));
+            },
             "Create DroneController with default CrazyflieBackend")
         .def_static(
             "scan_for_devices",
@@ -179,10 +226,11 @@ PYBIND11_MODULE(_core, m) {
             py::arg("start_channel") = 0, py::arg("end_channel") = 125,
             py::arg("address") = 0xE7E7E7E7E7ULL, py::call_guard<py::gil_scoped_release>())
         .def_property_readonly("backend", &DroneController::backend)
+        .def_property_readonly("flight_mode", &DroneController::flightMode)
+        .def_property_readonly("target_altitude", &DroneController::targetAltitude)
         .def("connect", &DroneController::connect, py::arg("uri") = "",
              py::arg("timeout_ms") = 10000, py::call_guard<py::gil_scoped_release>())
-        .def("disconnect", &DroneController::disconnect,
-             py::call_guard<py::gil_scoped_release>())
+        .def("disconnect", &DroneController::disconnect, py::call_guard<py::gil_scoped_release>())
         .def("is_connected", &DroneController::isConnected)
         .def("get_telemetry", &DroneController::getTelemetry,
              py::call_guard<py::gil_scoped_release>())
@@ -194,8 +242,7 @@ PYBIND11_MODULE(_core, m) {
              py::call_guard<py::gil_scoped_release>())
         .def("start_motors", &DroneController::startMotors,
              py::call_guard<py::gil_scoped_release>())
-        .def("stop_motors", &DroneController::stopMotors,
-             py::call_guard<py::gil_scoped_release>())
+        .def("stop_motors", &DroneController::stopMotors, py::call_guard<py::gil_scoped_release>())
         .def("emergency_stop", &DroneController::emergencyStop,
              py::call_guard<py::gil_scoped_release>())
         .def("stop_and_hover", &DroneController::stopAndHover,
@@ -203,5 +250,14 @@ PYBIND11_MODULE(_core, m) {
         .def("takeoff", &DroneController::takeoff, py::arg("target_height") = 0.5f,
              py::arg("velocity") = 0.2f, py::call_guard<py::gil_scoped_release>())
         .def("land", &DroneController::land, py::arg("velocity") = 0.2f,
+             py::call_guard<py::gil_scoped_release>())
+        .def("set_velocity", &DroneController::setVelocity, py::arg("vx"), py::arg("vy"),
+             py::arg("vz") = 0.0f, py::arg("yaw_rate") = 0.0f,
+             py::call_guard<py::gil_scoped_release>())
+        .def("move_by_vector", &DroneController::moveByVector, py::arg("dx"), py::arg("dy"),
+             py::arg("dz") = 0.0f, py::arg("dyaw") = 0.0f, py::arg("velocity") = 0.2f,
+             py::call_guard<py::gil_scoped_release>())
+        .def("rotate", &DroneController::rotate, py::arg("degrees"),
+             py::arg("angular_velocity") = DroneController::kDefaultAngularVelocityDegS,
              py::call_guard<py::gil_scoped_release>());
 }

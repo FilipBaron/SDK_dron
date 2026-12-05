@@ -25,13 +25,15 @@ public:
     void stop();
 
     [[nodiscard]] TelemetryState getTelemetry() const;
+    [[nodiscard]] LidarReadings getLidarReadings() const;
 
 private:
     void startPollLoop();
     void stopPollLoop();
 
     CrazyflieConnection& connection_;
-    mutable std::mutex lidar_mutex_;
+    mutable std::mutex data_mutex_;
+    SensorStatus cached_sensors_{};
     LidarReadings cached_lidars_{};
     std::vector<float LidarReadings::*> active_lidar_fields_;
     std::unique_ptr<LogBlockGeneric> range_log_block_;

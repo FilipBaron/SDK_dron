@@ -135,6 +135,31 @@ class Drone:
         """Sends the safe landing command."""
         self._controller.land(velocity)
 
+    def set_velocity(
+        self,
+        vx: float,
+        vy: float,
+        vz: float = 0.0,
+        yaw_rate: float = 0.0,
+    ) -> None:
+        """Sets continuous body-frame velocity in m/s and yaw rate in deg/s."""
+        self._controller.set_velocity(vx, vy, vz, yaw_rate)
+
+    def move_by_vector(
+        self,
+        dx: float,
+        dy: float,
+        dz: float = 0.0,
+        dyaw: float = 0.0,
+        velocity: float = 0.2,
+    ) -> None:
+        """Moves relative to the drone body frame by (dx, dy, dz) meters and dyaw degrees."""
+        self._controller.move_by_vector(dx, dy, dz, dyaw, velocity)
+
+    def rotate(self, degrees: float, angular_velocity: float = 50.0) -> None:
+        """Rotates the drone in place by the given angle in degrees."""
+        self._controller.rotate(degrees, angular_velocity)
+
     def get_lidar_distances(self) -> dict[str, float]:
         """Returns the current distances measured by the lidars in meters."""
         lidars = self._controller.get_lidar_readings()

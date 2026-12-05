@@ -1,6 +1,8 @@
 #pragma once
 
+#include <cmath>
 #include <cstdint>
+#include <limits>
 #include <string>
 
 namespace wut_control::hal {
@@ -13,12 +15,26 @@ struct Pose3D {
 };
 
 struct LidarReadings {
-    float front = 0.0f;
-    float back = 0.0f;
-    float left = 0.0f;
-    float right = 0.0f;
-    float up = 0.0f;
-    float down = 0.0f;
+    static constexpr float kNoReading = std::numeric_limits<float>::quiet_NaN();
+
+    float front = kNoReading;
+    float back = kNoReading;
+    float left = kNoReading;
+    float right = kNoReading;
+    float up = kNoReading;
+    float down = kNoReading;
+    uint64_t updated_ms = 0;
+
+    [[nodiscard]] static bool hasReading(float distance) noexcept {
+        return !std::isnan(distance);
+    }
+};
+
+struct VelocityCommand {
+    float vx = 0.0f;
+    float vy = 0.0f;
+    float vz = 0.0f;
+    float yaw_rate = 0.0f;
 };
 
 struct SensorStatus {

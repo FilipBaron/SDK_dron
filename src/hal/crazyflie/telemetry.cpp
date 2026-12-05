@@ -30,20 +30,20 @@ struct RangeVariableMapping {
 };
 
 constexpr std::array<RangeVariableMapping, 6> kRangeVariables{{
-    {.name="front", .field=&LidarReadings::front},
-    {.name="back", .field=&LidarReadings::back},
-    {.name="left", .field=&LidarReadings::left},
-    {.name="right", .field=&LidarReadings::right},
-    {.name="up", .field=&LidarReadings::up},
-    {.name="zrange", .field=&LidarReadings::down},
+    {.name = "front", .field = &LidarReadings::front},
+    {.name = "back", .field = &LidarReadings::back},
+    {.name = "left", .field = &LidarReadings::left},
+    {.name = "right", .field = &LidarReadings::right},
+    {.name = "up", .field = &LidarReadings::up},
+    {.name = "zrange", .field = &LidarReadings::down},
 }};
 
 float rawRangeMmToMeters(double raw_mm) {
+    if (std::isnan(raw_mm) || raw_mm < 0.0) {
+        return LidarReadings::kNoReading;
+    }
     if (raw_mm >= kOutOfRangeThresholdMm) {
         return std::numeric_limits<float>::infinity();
-    }
-    if (raw_mm < 0.0) {
-        return 0.0f;
     }
     return static_cast<float>(raw_mm / kMillimetersPerMeter);
 }
@@ -90,6 +90,24 @@ void CrazyflieTelemetry::start() {
     bool started = false;
     connection_.withCrazyflie(
         [this, &started](Crazyflie& cf) -> void {
+            SensorStatus detected_sensors{};
+            detected_sensors.imu_ok = true;
+            detected_sensors.flow_or_lighthouse_ok =
+                readUint8ParamOrZero(cf, "deck", "bcFlow2") == 1 ||
+                readUint8ParamOrZero(cf, "deck", "bcFlow") == 1 ||
+                readUint8ParamOrZero(cf, "deck", "bcLighthouse4") == 1 ||
+                readUint8ParamOrZero(cf, "deck", "bcZRanger2") == 1 ||
+                readUint8ParamOrZero(cf, "deck", "bcZRanger") == 1 ||
+                readUint8ParamOrZero(cf, "deck", "bcAI") == 1;
+            detected_sensors.multiranger_ok =
+                readUint8ParamOrZero(cf, "deck", "bcMultiranger") == 1;
+
+            {
+                std::scoped_lock lock(data_mutex_);
+                cached_sensors_ = detected_sensors;
+                cached_lidars_ = LidarReadings{};
+            }
+
             cf.logReset();
 
             std::vector<std::string> variables;
@@ -109,23 +127,22 @@ void CrazyflieTelemetry::start() {
             }
 
             {
-                std::scoped_lock lock(lidar_mutex_);
+                std::scoped_lock lock(data_mutex_);
                 active_lidar_fields_ = std::move(fields);
-                cached_lidars_ = LidarReadings{};
             }
 
-            std::function callback =
-                [this](uint32_t /*time_in_ms*/, std::vector<double>* values, void* /*user_data*/) -> void {
-                    if (values == nullptr) {
-                        return;
-                    }
-                    std::scoped_lock lock(lidar_mutex_);
-                    const size_t count = std::min(values->size(), active_lidar_fields_.size());
-                    for (size_t i = 0; i < count; ++i) {
-                        cached_lidars_.*(active_lidar_fields_[i]) =
-                            rawRangeMmToMeters((*values)[i]);
-                    }
-                };
+            std::function callback = [this](uint32_t /*time_in_ms*/, std::vector<double>* values,
+                                            void* /*user_data*/) -> void {
+                if (values == nullptr) {
+                    return;
+                }
+                std::scoped_lock lock(data_mutex_);
+                const size_t count = std::min(values->size(), active_lidar_fields_.size());
+                for (size_t i = 0; i < count; ++i) {
+                    cached_lidars_.*(active_lidar_fields_[i]) = rawRangeMmToMeters((*values)[i]);
+                }
+                cached_lidars_.updated_ms = nowMs();
+            };
 
             range_log_block_ = std::make_unique<LogBlockGeneric>(&cf, variables, nullptr, callback);
             range_log_block_->start(kRangeLogPeriod10Ms);
@@ -146,8 +163,9 @@ void CrazyflieTelemetry::stop() {
                                   /*require_connected=*/false);
     }
 
-    std::scoped_lock lock(lidar_mutex_);
+    std::scoped_lock lock(data_mutex_);
     active_lidar_fields_.clear();
+    cached_sensors_ = SensorStatus{};
     cached_lidars_ = LidarReadings{};
 }
 
@@ -193,26 +211,25 @@ TelemetryState CrazyflieTelemetry::getTelemetry() const {
         state.battery_percentage = std::clamp(
             (state.battery_voltage - kBatteryEmptyV) / (kBatteryFullV - kBatteryEmptyV) * 100.0f,
             0.0f, 100.0f);
-
-        state.sensors.imu_ok = true;
-        state.sensors.flow_or_lighthouse_ok =
-            readUint8ParamOrZero(cf, "deck", "bcFlow2") == 1 ||
-            readUint8ParamOrZero(cf, "deck", "bcFlow") == 1 ||
-            readUint8ParamOrZero(cf, "deck", "bcLighthouse4") == 1 ||
-            readUint8ParamOrZero(cf, "deck", "bcZRanger2") == 1 ||
-            readUint8ParamOrZero(cf, "deck", "bcZRanger") == 1 ||
-            readUint8ParamOrZero(cf, "deck", "bcAI") == 1;
-        state.sensors.multiranger_ok = readUint8ParamOrZero(cf, "deck", "bcMultiranger") == 1;
-
         state.last_ack_ms = nowMs();
     });
 
     {
-        std::scoped_lock lock(lidar_mutex_);
+        std::scoped_lock lock(data_mutex_);
+        state.sensors = cached_sensors_;
         state.lidars = cached_lidars_;
     }
 
     return state;
+}
+
+LidarReadings CrazyflieTelemetry::getLidarReadings() const {
+    if (!connection_.isConnected()) {
+        return LidarReadings{};
+    }
+
+    std::scoped_lock lock(data_mutex_);
+    return cached_lidars_;
 }
 
 }  // namespace wut_control::hal::crazyflie

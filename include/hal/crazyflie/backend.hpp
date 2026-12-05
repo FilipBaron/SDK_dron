@@ -37,8 +37,10 @@ public:
     void goToPosition(float x, float y, float z, float yaw, float velocity = 0.2f) override;
     void moveByVector(float dx, float dy, float dz, float dyaw, float velocity = 0.2f) override;
     void rotate(float degrees, float angular_velocity = 50.0f) override;
+    void sendHoverSetpoint(float vx, float vy, float yaw_rate, float z) override;
 
     [[nodiscard]] TelemetryState getTelemetry() const override;
+    [[nodiscard]] LidarReadings getLidarReadings() const override;
 
 private:
     crazyflie::CrazyflieConnection connection_;

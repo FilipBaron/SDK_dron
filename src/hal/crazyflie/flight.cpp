@@ -83,7 +83,7 @@ void CrazyflieFlight::stopMotors() {
 
 void CrazyflieFlight::emergencyStop() {
     stopHoverLoop();
-    current_target_z_ = 0.0f;
+    current_target_z_.store(0.0f);
 
     if (connection_.isConnected()) {
         connection_.withCrazyflie(
@@ -97,7 +97,7 @@ void CrazyflieFlight::emergencyStop() {
 }
 
 void CrazyflieFlight::startHoverLoop(float target_z) {
-    current_target_z_ = target_z;
+    current_target_z_.store(target_z);
     if (hovering_.exchange(true)) {
         return;
     }
@@ -107,7 +107,7 @@ void CrazyflieFlight::startHoverLoop(float target_z) {
 
     hover_worker_ = std::thread([this]() {
         while (hovering_.load() && connection_.isConnected()) {
-            const float z = current_target_z_;
+            const float z = current_target_z_.load();
             try {
                 connection_.withCrazyflie(
                     [z](Crazyflie& cf) { cf.sendHoverSetpoint(0.0f, 0.0f, 0.0f, z); },
@@ -169,7 +169,7 @@ void CrazyflieFlight::takeoff(float target_height, float velocity) {
 void CrazyflieFlight::land(float velocity) {
     stopHoverLoop();
 
-    const float start_z = std::max(current_target_z_, 0.3f);
+    const float start_z = std::max(current_target_z_.load(), 0.3f);
     const float duration = computeDuration(start_z, velocity);
     const int steps = std::max(static_cast<int>(duration / 0.05f), 10);
 
@@ -187,13 +187,28 @@ void CrazyflieFlight::land(float velocity) {
     });
 
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    current_target_z_ = 0.0f;
+    current_target_z_.store(0.0f);
 }
 
 void CrazyflieFlight::stopAndHover() {
-    if (current_target_z_ > 0.0f) {
-        startHoverLoop(current_target_z_);
+    const float z = current_target_z_.load();
+    if (z > 0.0f) {
+        startHoverLoop(z);
     }
+}
+
+void CrazyflieFlight::sendHoverSetpoint(float vx, float vy, float yaw_rate, float z) {
+    if (!connection_.isConnected()) {
+        throw std::runtime_error("Drone is not connected");
+    }
+
+    if (hovering_.load() || hover_worker_.joinable()) {
+        stopHoverLoop();
+    }
+
+    current_target_z_.store(z);
+    connection_.withCrazyflie(
+        [vx, vy, yaw_rate, z](Crazyflie& cf) { cf.sendHoverSetpoint(vx, vy, yaw_rate, z); });
 }
 
 }  // namespace wut_control::hal::crazyflie

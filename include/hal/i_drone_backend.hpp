@@ -27,8 +27,13 @@ public:
     virtual void goToPosition(float x, float y, float z, float yaw, float velocity = 0.2f) = 0;
     virtual void moveByVector(float dx, float dy, float dz, float dyaw, float velocity = 0.2f) = 0;
     virtual void rotate(float degrees, float angular_velocity = 50.0f) = 0;
+    virtual void sendHoverSetpoint(float /*vx*/, float /*vy*/, float /*yaw_rate*/, float /*z*/) {
+    }
 
     [[nodiscard]] virtual TelemetryState getTelemetry() const = 0;
+    [[nodiscard]] virtual LidarReadings getLidarReadings() const {
+        return getTelemetry().lidars;
+    }
 };
 
 }  // namespace wut_control::hal

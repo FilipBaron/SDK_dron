@@ -23,6 +23,7 @@ public:
     void takeoff(float target_height, float velocity);
     void land(float velocity);
     void stopAndHover();
+    void sendHoverSetpoint(float vx, float vy, float yaw_rate, float z);
 
 private:
     static float computeDuration(float distance, float velocity);
@@ -30,7 +31,7 @@ private:
     void stopHoverLoop();
 
     CrazyflieConnection& connection_;
-    float current_target_z_ = 0.0f;
+    std::atomic<float> current_target_z_{0.0f};
     std::atomic<bool> hovering_{false};
     std::thread hover_worker_;
 };
