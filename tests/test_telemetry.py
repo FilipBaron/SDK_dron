@@ -1,12 +1,11 @@
 import pytest
-from conftest import make_telemetry
 
 from wut_control import Drone, _core
 
 TEST_URI = "radio://0/80/2M/E7E7E7E7E7"
 
 
-def test_get_battery_level_returns_voltage(mock_backend):
+def test_get_battery_level_returns_voltage(mock_backend, make_telemetry):
     mock_backend.is_connected.return_value = True
     mock_backend.get_telemetry.return_value = make_telemetry(battery_voltage=3.85)
 
@@ -27,7 +26,7 @@ def test_get_battery_level_raises_when_disconnected(mock_backend):
     mock_backend.get_telemetry.assert_not_called()
 
 
-def test_get_sensor_status_returns_all_flags(mock_backend):
+def test_get_sensor_status_returns_all_flags(mock_backend, make_telemetry):
     mock_backend.is_connected.return_value = True
     mock_backend.get_telemetry.return_value = make_telemetry(
         imu_ok=True,
@@ -82,17 +81,18 @@ def test_is_ready_to_fly_false_when_disconnected(mock_backend):
     ("battery_voltage", "imu_ok", "flow_ok", "multiranger_ok", "expected"),
     [
         (4.1, True, True, True, True),
-        (3.5, True, True, True, True),  # dokładnie na progu kMinFlightBatteryV
-        (3.8, True, True, False, True),  # multiranger nie jest wymagany do startu
-        (3.49, True, True, True, False),  # poniżej progu baterii
+        (3.5, True, True, True, True),
+        (3.8, True, True, False, True),
+        (3.49, True, True, True, False),
         (0.0, True, True, True, False),
-        (4.0, False, True, True, False),  # brak IMU
-        (4.0, True, False, True, False),  # brak Flow/Lighthouse
+        (4.0, False, True, True, False),
+        (4.0, True, False, True, False),
         (3.2, False, False, False, False),
     ],
 )
 def test_is_ready_to_fly_evaluates_telemetry(
     mock_backend,
+    make_telemetry,
     battery_voltage,
     imu_ok,
     flow_ok,
@@ -131,7 +131,7 @@ def test_health_check_when_disconnected(mock_backend):
     mock_backend.get_telemetry.assert_not_called()
 
 
-def test_health_check_when_connected_and_ready(mock_backend):
+def test_health_check_when_connected_and_ready(mock_backend, make_telemetry):
     mock_backend.is_connected.return_value = True
     mock_backend.get_telemetry.return_value = make_telemetry(
         battery_voltage=3.95,
@@ -153,7 +153,7 @@ def test_health_check_when_connected_and_ready(mock_backend):
     assert health["ready_to_fly"] is True
 
 
-def test_health_check_when_connected_but_not_ready(mock_backend):
+def test_health_check_when_connected_but_not_ready(mock_backend, make_telemetry):
     mock_backend.is_connected.return_value = True
     mock_backend.get_telemetry.return_value = make_telemetry(
         battery_voltage=3.2,

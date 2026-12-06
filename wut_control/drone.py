@@ -10,9 +10,9 @@ class Drone:
     """
 
     def __init__(
-            self,
-            uri: str | None = None,
-            backend: _core.IDroneBackend | None = None,
+        self,
+        uri: str | None = None,
+        backend: _core.IDroneBackend | None = None,
     ) -> None:
         self._uri = uri
         self._controller = (
@@ -42,9 +42,9 @@ class Drone:
 
     @staticmethod
     def scan_for_devices(
-            start_channel: int = 0,
-            end_channel: int = 125,
-            address: int = 0xE7E7E7E7E7,
+        start_channel: int = 0,
+        end_channel: int = 125,
+        address: int = 0xE7E7E7E7E7,
     ) -> list[str]:
         """
         Scans the environment for available drones.

@@ -51,20 +51,47 @@ class FakeBackend(_core.IDroneBackend):
     def stop_motors(self) -> None:
         pass
 
+    def go_to_position(
+        self,
+        x: float,
+        y: float,
+        z: float,
+        yaw: float,
+        velocity: float = 0.2,
+    ) -> None:
+        pass
 
-def make_telemetry(
-    *,
-    battery_voltage: float = 4.0,
-    imu_ok: bool = True,
-    flow_or_lighthouse_ok: bool = True,
-    multiranger_ok: bool = True,
-) -> _core.TelemetryState:
-    telemetry = _core.TelemetryState()
-    telemetry.battery_voltage = battery_voltage
-    telemetry.sensors.imu_ok = imu_ok
-    telemetry.sensors.flow_or_lighthouse_ok = flow_or_lighthouse_ok
-    telemetry.sensors.multiranger_ok = multiranger_ok
-    return telemetry
+    def move_by_vector(
+        self,
+        dx: float,
+        dy: float,
+        dz: float,
+        yaw_rate: float,
+        velocity: float = 0.2,
+    ) -> None:
+        pass
+
+    def rotate(self, degrees: float, angular_velocity: float = 50.0) -> None:
+        pass
+
+
+@pytest.fixture
+def make_telemetry():
+    def _make_telemetry(
+        *,
+        battery_voltage: float = 4.0,
+        imu_ok: bool = True,
+        flow_or_lighthouse_ok: bool = True,
+        multiranger_ok: bool = True,
+    ) -> _core.TelemetryState:
+        telemetry = _core.TelemetryState()
+        telemetry.battery_voltage = battery_voltage
+        telemetry.sensors.imu_ok = imu_ok
+        telemetry.sensors.flow_or_lighthouse_ok = flow_or_lighthouse_ok
+        telemetry.sensors.multiranger_ok = multiranger_ok
+        return telemetry
+
+    return _make_telemetry
 
 
 @pytest.fixture

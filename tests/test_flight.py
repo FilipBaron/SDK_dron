@@ -1,12 +1,11 @@
 import pytest
-from conftest import make_telemetry
 
 from wut_control import Drone
 
 TEST_URI = "radio://0/80/2M/E7E7E7E7E7"
 
 
-def test_takeoff_with_default_parameters(mock_backend):
+def test_takeoff_with_default_parameters(mock_backend, make_telemetry):
     mock_backend.is_connected.return_value = True
     mock_backend.get_telemetry.return_value = make_telemetry()
 
@@ -16,7 +15,7 @@ def test_takeoff_with_default_parameters(mock_backend):
     mock_backend.takeoff.assert_called_once_with(pytest.approx(0.5), pytest.approx(0.2))
 
 
-def test_takeoff_with_custom_parameters(mock_backend):
+def test_takeoff_with_custom_parameters(mock_backend, make_telemetry):
     mock_backend.is_connected.return_value = True
     mock_backend.get_telemetry.return_value = make_telemetry()
 
@@ -45,7 +44,13 @@ def test_takeoff_raises_when_disconnected(mock_backend):
         (4.0, True, False),
     ],
 )
-def test_takeoff_raises_when_not_ready_to_fly(mock_backend, battery_voltage, imu_ok, flow_ok):
+def test_takeoff_raises_when_not_ready_to_fly(
+    mock_backend,
+    make_telemetry,
+    battery_voltage,
+    imu_ok,
+    flow_ok,
+):
     mock_backend.is_connected.return_value = True
     mock_backend.get_telemetry.return_value = make_telemetry(
         battery_voltage=battery_voltage,
@@ -61,7 +66,7 @@ def test_takeoff_raises_when_not_ready_to_fly(mock_backend, battery_voltage, imu
     mock_backend.takeoff.assert_not_called()
 
 
-def test_takeoff_propagates_backend_error(mock_backend):
+def test_takeoff_propagates_backend_error(mock_backend, make_telemetry):
     mock_backend.is_connected.return_value = True
     mock_backend.get_telemetry.return_value = make_telemetry()
     mock_backend.takeoff.side_effect = ValueError("target_height must be greater than 0")
@@ -90,7 +95,7 @@ def test_land_with_custom_velocity(mock_backend):
     mock_backend.land.assert_called_once_with(pytest.approx(0.15))
 
 
-def test_land_allowed_even_when_battery_low(mock_backend):
+def test_land_allowed_even_when_battery_low(mock_backend, make_telemetry):
     mock_backend.is_connected.return_value = True
     mock_backend.get_telemetry.return_value = make_telemetry(battery_voltage=3.1)
 
@@ -110,7 +115,7 @@ def test_land_propagates_backend_error(mock_backend):
         drone.land()
 
 
-def test_takeoff_then_land_sequence(mock_backend):
+def test_takeoff_then_land_sequence(mock_backend, make_telemetry):
     events: list[tuple] = []
     mock_backend.is_connected.return_value = True
     mock_backend.get_telemetry.return_value = make_telemetry()
