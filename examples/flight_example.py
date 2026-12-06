@@ -2,6 +2,11 @@ import time
 
 from wut_control import Drone
 
+CONNECT_TIMEOUT_S = 10.0
+TARGET_HEIGHT_M = 0.3
+FLIGHT_VELOCITY_MPS = 0.2
+HOVER_DURATION_S = 4.0
+
 
 def select_device(devices: list[str]) -> str | None:
     print("\nZnalezione urządzenia:")
@@ -22,7 +27,7 @@ def select_device(devices: list[str]) -> str | None:
 
 
 def main() -> None:
-    print("[1/6] Skanowanie w poszukiwaniu dronów...")
+    print("[1/5] Skanowanie w poszukiwaniu dronów...")
     devices = Drone.scan_for_devices()
     if not devices:
         print("Nie znaleziono żadnych dronów. Sprawdź Crazyradio i zasilanie drona.")
@@ -35,14 +40,13 @@ def main() -> None:
 
     drone = Drone(uri=uri)
     in_air = False
-    motors_running = False
 
     try:
-        print(f"\n[2/6] Łączenie z {uri}...")
-        drone.connect(timeout=10.0)
+        print(f"\n[2/5] Łączenie z {uri}...")
+        drone.connect(timeout=CONNECT_TIMEOUT_S)
         print("Połączono.")
 
-        print("\n[3/6] Wykonywanie health checku...")
+        print("\n[3/5] Wykonywanie health checku...")
         health = drone.health_check()
         print(f"  Połączenie:     {health['connected']}")
         print(f"  Bateria:        {health['battery']:.2f} V")
@@ -53,47 +57,46 @@ def main() -> None:
             print("PRZERWANO: Dron nie przeszedł health checku.")
             return
 
-        confirm_flight = input("\nCzy na pewno uruchomić start fizyczny (0.4 m)? [t/N]: ").strip().lower()
+        confirm_flight = (
+            input(f"\nCzy na pewno uruchomić start fizyczny ({TARGET_HEIGHT_M:.2f} m)? [t/N]: ")
+            .strip()
+            .lower()
+        )
         if confirm_flight != "t":
             print("Anulowano start.")
             return
 
-        print("\n[5/6] Start na wysokość 0.4 m...")
+        print(f"\n[4/5] Start na wysokość {TARGET_HEIGHT_M:.2f} m ({FLIGHT_VELOCITY_MPS:.2f} m/s)")
         in_air = True
-        drone.takeoff(target_height=0.3, velocity=0.2)
-        print("Zawis przez 4 sekundy...")
-        time.sleep(4.0)
+        drone.takeoff(target_height=TARGET_HEIGHT_M, velocity=FLIGHT_VELOCITY_MPS)
+        print(f"Zawis przez {HOVER_DURATION_S:g} s...")
+        time.sleep(HOVER_DURATION_S)
 
-        print("\n[6/6] Lądowanie...")
-        drone.land(velocity=0.2)
+        print(f"\n[5/5] Lądowanie ({FLIGHT_VELOCITY_MPS:.2f} m/s)...")
+        drone.land(velocity=FLIGHT_VELOCITY_MPS)
         in_air = False
         print("Wylądowano bezpiecznie.")
 
     except KeyboardInterrupt:
-        print("\n[AWARIA] Przerwano przez Ctrl+C — natychmiastowe odcięcie silników!")
-        drone.emergency_stop()
+        if drone.is_connected():
+            print("\n[AWARIA] Przerwano przez Ctrl+C — natychmiastowe odcięcie silników!")
+            drone.emergency_stop()
+        else:
+            print("\nPrzerwano przez użytkownika (Ctrl+C).")
         in_air = False
-        motors_running = False
     except Exception as exc:
         print(f"\n[BŁĄD] Wystąpił wyjątek podczas testu: {exc}")
-        if motors_running:
-            try:
-                drone.stop_motors()
-            except Exception:
-                drone.emergency_stop()
-        if in_air:
+        if in_air and drone.is_connected():
             print("Próba awaryjnego lądowania...")
             try:
-                drone.land(velocity=0.2)
+                drone.land(velocity=FLIGHT_VELOCITY_MPS)
             except Exception:
+                print("Lądowanie awaryjne nie powiodło się — odcięcie silników!")
                 drone.emergency_stop()
+            finally:
+                in_air = False
     finally:
         if drone.is_connected():
-            if motors_running:
-                try:
-                    drone.stop_motors()
-                except Exception:
-                    pass
             print("Rozłączanie z dronem...")
             drone.disconnect()
         print("Zakończono skrypt testowy.")
