@@ -146,3 +146,38 @@ class Drone:
             "up": lidars.up,
             "down": lidars.down,
         }
+
+    def set_altitude(self, target_height: float, velocity: float = 0.2):
+        """Ascends or descends to the specified altitude."""
+        pass
+
+    def go_to_position(self, x: float, y: float, z: float, velocity: float = 0.2):
+        """
+        Moves the drone to a specific (X, Y, Z) coordinate in the current coordinate system,
+        without needing to calculate relative distances.
+        """
+        pass
+
+    def go_forward(self, distance: float, velocity: float = 0.2):
+        """Flies forward by the specified distance in meters."""
+        pass
+
+    def go_backward(self, distance: float, velocity: float = 0.2):
+        """Flies backward by the specified distance in meters."""
+        pass
+
+    def go_left(self, distance: float, velocity: float = 0.2):
+        """Flies left by the specified distance in meters."""
+        pass
+
+    def go_right(self, distance: float, velocity: float = 0.2):
+        """Flies right by the specified distance in meters."""
+        pass
+
+    def get_camera_frame(self):
+        """Provides the current video frame from the camera stream."""
+        pass
+
+    def get_estimated_position(self) -> tuple[float, float, float]:
+        """Returns the estimated position of the drone (X, Y, Z)."""
+        pass
