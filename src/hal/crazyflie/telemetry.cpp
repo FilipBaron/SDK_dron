@@ -26,16 +26,16 @@ constexpr auto kPollInterval = std::chrono::milliseconds(50);
 
 struct RangeVariableMapping {
     const char* name;
-    float LidarReadings::*field;
+    float LidarReadings::* field;
 };
 
 constexpr std::array<RangeVariableMapping, 6> kRangeVariables{{
-    {.name="front", .field=&LidarReadings::front},
-    {.name="back", .field=&LidarReadings::back},
-    {.name="left", .field=&LidarReadings::left},
-    {.name="right", .field=&LidarReadings::right},
-    {.name="up", .field=&LidarReadings::up},
-    {.name="zrange", .field=&LidarReadings::down},
+    {.name = "front", .field = &LidarReadings::front},
+    {.name = "back", .field = &LidarReadings::back},
+    {.name = "left", .field = &LidarReadings::left},
+    {.name = "right", .field = &LidarReadings::right},
+    {.name = "up", .field = &LidarReadings::up},
+    {.name = "zrange", .field = &LidarReadings::down},
 }};
 
 float rawRangeMmToMeters(double raw_mm) {
@@ -114,18 +114,17 @@ void CrazyflieTelemetry::start() {
                 cached_lidars_ = LidarReadings{};
             }
 
-            std::function callback =
-                [this](uint32_t /*time_in_ms*/, std::vector<double>* values, void* /*user_data*/) -> void {
-                    if (values == nullptr) {
-                        return;
-                    }
-                    std::scoped_lock lock(lidar_mutex_);
-                    const size_t count = std::min(values->size(), active_lidar_fields_.size());
-                    for (size_t i = 0; i < count; ++i) {
-                        cached_lidars_.*(active_lidar_fields_[i]) =
-                            rawRangeMmToMeters((*values)[i]);
-                    }
-                };
+            std::function callback = [this](uint32_t /*time_in_ms*/, std::vector<double>* values,
+                                            void* /*user_data*/) -> void {
+                if (values == nullptr) {
+                    return;
+                }
+                std::scoped_lock lock(lidar_mutex_);
+                const size_t count = std::min(values->size(), active_lidar_fields_.size());
+                for (size_t i = 0; i < count; ++i) {
+                    cached_lidars_.*(active_lidar_fields_[i]) = rawRangeMmToMeters((*values)[i]);
+                }
+            };
 
             range_log_block_ = std::make_unique<LogBlockGeneric>(&cf, variables, nullptr, callback);
             range_log_block_->start(kRangeLogPeriod10Ms);

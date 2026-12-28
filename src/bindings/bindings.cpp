@@ -74,8 +74,8 @@ public:
     }
 
     void moveByVector(float dx, float dy, float dz, float yaw_rate, float velocity) override {
-        PYBIND11_OVERRIDE_PURE_NAME(void, IDroneBackend, "move_by_vector", moveByVector, dx, dy,
-                                    dz, yaw_rate, velocity);
+        PYBIND11_OVERRIDE_PURE_NAME(void, IDroneBackend, "move_by_vector", moveByVector, dx, dy, dz,
+                                    yaw_rate, velocity);
     }
 
     void rotate(float degrees, float angular_velocity) override {
@@ -141,8 +141,8 @@ PYBIND11_MODULE(_core, m) {
         .def("scan", &IDroneBackend::scan, py::arg("start_channel") = 0,
              py::arg("end_channel") = 125, py::arg("address") = 0xE7E7E7E7E7ULL,
              py::call_guard<py::gil_scoped_release>())
-        .def("connect", &IDroneBackend::connect, py::arg("uri") = "",
-             py::arg("timeout_ms") = 10000, py::call_guard<py::gil_scoped_release>())
+        .def("connect", &IDroneBackend::connect, py::arg("uri") = "", py::arg("timeout_ms") = 10000,
+             py::call_guard<py::gil_scoped_release>())
         .def("disconnect", &IDroneBackend::disconnect, py::call_guard<py::gil_scoped_release>())
         .def("is_connected", &IDroneBackend::isConnected)
         .def("emergency_stop", &IDroneBackend::emergencyStop,
@@ -155,10 +155,8 @@ PYBIND11_MODULE(_core, m) {
              py::call_guard<py::gil_scoped_release>())
         .def("get_telemetry", &IDroneBackend::getTelemetry,
              py::call_guard<py::gil_scoped_release>())
-        .def("start_motors", &IDroneBackend::startMotors,
-             py::call_guard<py::gil_scoped_release>())
-        .def("stop_motors", &IDroneBackend::stopMotors,
-             py::call_guard<py::gil_scoped_release>());
+        .def("start_motors", &IDroneBackend::startMotors, py::call_guard<py::gil_scoped_release>())
+        .def("stop_motors", &IDroneBackend::stopMotors, py::call_guard<py::gil_scoped_release>());
 
     py::class_<CrazyflieBackend, IDroneBackend, std::shared_ptr<CrazyflieBackend>>(
         m, "CrazyflieBackend")
@@ -181,8 +179,7 @@ PYBIND11_MODULE(_core, m) {
         .def_property_readonly("backend", &DroneController::backend)
         .def("connect", &DroneController::connect, py::arg("uri") = "",
              py::arg("timeout_ms") = 10000, py::call_guard<py::gil_scoped_release>())
-        .def("disconnect", &DroneController::disconnect,
-             py::call_guard<py::gil_scoped_release>())
+        .def("disconnect", &DroneController::disconnect, py::call_guard<py::gil_scoped_release>())
         .def("is_connected", &DroneController::isConnected)
         .def("get_telemetry", &DroneController::getTelemetry,
              py::call_guard<py::gil_scoped_release>())
@@ -194,8 +191,7 @@ PYBIND11_MODULE(_core, m) {
              py::call_guard<py::gil_scoped_release>())
         .def("start_motors", &DroneController::startMotors,
              py::call_guard<py::gil_scoped_release>())
-        .def("stop_motors", &DroneController::stopMotors,
-             py::call_guard<py::gil_scoped_release>())
+        .def("stop_motors", &DroneController::stopMotors, py::call_guard<py::gil_scoped_release>())
         .def("emergency_stop", &DroneController::emergencyStop,
              py::call_guard<py::gil_scoped_release>())
         .def("stop_and_hover", &DroneController::stopAndHover,

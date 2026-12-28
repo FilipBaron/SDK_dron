@@ -1,11 +1,11 @@
 #include "hal/crazyflie/connection.hpp"
 
 #include <array>
+#include <chrono>
 #include <cstdio>
 #include <stdexcept>
-#include <vector>
-#include <chrono>
 #include <thread>
+#include <vector>
 
 #include "Crazyradio.h"
 
@@ -47,7 +47,7 @@ std::string formatRadioUri(uint32_t dev_id, uint8_t channel, const char* datarat
     return std::string(buffer.data());
 }
 
-}
+}  // namespace
 
 CrazyflieConnection::~CrazyflieConnection() {
     disconnect();
@@ -104,7 +104,7 @@ std::vector<DroneInfo> CrazyflieConnection::scan(uint8_t start_channel, uint8_t 
     }
 }
 
-    void CrazyflieConnection::connect(const std::string& uri, uint32_t timeout_ms) {
+void CrazyflieConnection::connect(const std::string& uri, uint32_t timeout_ms) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (connected_.load()) {
@@ -115,8 +115,7 @@ std::vector<DroneInfo> CrazyflieConnection::scan(uint8_t start_channel, uint8_t 
         }
     }
 
-    const auto deadline =
-        std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout_ms);
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout_ms);
     std::string last_error = "Unknown connection error";
 
     while (true) {
@@ -198,4 +197,4 @@ void CrazyflieConnection::withCrazyflie(const std::function<void(Crazyflie&)>& f
     }
 }
 
-}
+}  // namespace wut_control::hal::crazyflie
