@@ -63,7 +63,7 @@ git ls-files "include/*.hpp" "src/*.cpp" | ForEach-Object { clang-format -i $_ }
 
 3. **Analiza statyczna:**
 ```powershell
-git ls-files "src/*.cpp" ":!src/bindings/*" | ForEach-Object { clang-tidy $_ -- -Iinclude -std=c++17 }
+git ls-files "src/*.cpp" ":!src/bindings/*" | ForEach-Object { clang-tidy -p cmake-build-debug $_ }
 ```
 
 ## Szybki start
