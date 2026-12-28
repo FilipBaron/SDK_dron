@@ -32,7 +32,7 @@ jobs:
         run: |
           files=$(find src/core src/hal -type f -name "*.cpp" 2>/dev/null || true)
           if [ -n "$files" ]; then
-             clang-tidy $files -- -std=c++17 -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH -Iinclude -Ithird_party/crazyflie_cpp/include -I"$VCPKG_INSTALLATION_ROOT/installed/x64-windows/include"
+            clang-tidy $files -- -std=c++17 -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH -Iinclude -Ithird_party/crazyflie_cpp/include -Ithird_party/crazyflie_cpp/include/crazyflie_cpp -I"$VCPKG_INSTALLATION_ROOT/installed/x64-windows/include"
           fi
 
       - name: Lint and format check (Ruff)
