@@ -1,10 +1,13 @@
----
 Checks: >
   -*,
+  clang-diagnostic-*,
   bugprone-*,
+  -bugprone-easily-swappable-parameters,
   clang-analyzer-*,
-  modernize-*
+  modernize-*,
+  -modernize-use-trailing-return-type,
+  -clang-analyzer-optin.cplusplus.UninitializedObject
 
 WarningsAsErrors: ''
-HeaderFilterRegex: '^(src|include)/.*'
+HeaderFilterRegex: '^(src|include)[/\\]'
 FormatStyle: file

@@ -63,7 +63,7 @@ git ls-files "include/*.hpp" "src/*.cpp" | ForEach-Object { clang-format -i $_ }
 
 3. **Analiza statyczna:**
 ```powershell
-git ls-files "src/*.cpp" ":!src/bindings/*" | ForEach-Object { clang-tidy $_ -- -Iinclude -std=c++17 }
+git ls-files "src/*.cpp" ":!src/bindings/*" | ForEach-Object { clang-tidy -p cmake-build-debug $_ }
 ```
 
 ## Szybki start
@@ -74,13 +74,10 @@ Wymagania: Windows 10/11, Python 3.12-3.13, kompilator C++, Visual Studio Build 
 git clone <URL_REPOZYTORIUM>
 cd SDK_dron
 
-vcpkg install libusb:x64-windows
-
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 
-pip install cmake pybind11 pytest clang-format clang-tidy ruff
-$env:CMAKE_ARGS="-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake -DVCPKG_TARGET_TRIPLET=x64-windows"
+pip install scikit-build-core cmake pybind11 pytest clang-format clang-tidy ruff
 pip install -e . --no-build-isolation
 
 pytest

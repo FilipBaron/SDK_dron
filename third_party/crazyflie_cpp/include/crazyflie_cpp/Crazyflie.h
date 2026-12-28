@@ -116,6 +116,10 @@ public:
     Logger& logger = EmptyLogger,
     std::function<void(const char*)> consoleCb = nullptr);
 
+  static void withSharedRadio(
+    int devId,
+    const std::function<void(Crazyradio&)>& fn);
+
   int getProtocolVersion();
 
   std::string getFirmwareVersion();
@@ -123,6 +127,15 @@ public:
   std::string getDeviceTypeName();
 
   void logReset();
+
+void sendArmingRequest(bool arm) {
+    uint8_t packet[3] = {
+      static_cast<uint8_t>((0x0D << 4) | 0x00),
+      0x01,
+      static_cast<uint8_t>(arm ? 1 : 0)
+    };
+    sendPacketOrTimeoutInternal(packet, sizeof(packet));
+  }
 
   void sendSetpoint(
     float roll,
@@ -317,8 +330,8 @@ public:
   }
 
   /**
-  * En-queues a generic crtpPacket into a vector so that it can be transmitted later.
-  * @param packet the crtpPacket to be en-queued.
+- En-queues a generic crtpPacket into a vector so that it can be transmitted later.
+- @param packet the crtpPacket to be en-queued.
   */
   void queueOutgoingPacket(const crtpPacket_t& packet) {
     m_outgoing_packets.push_back(packet);
@@ -791,7 +804,10 @@ public:
 
   ~LogBlockGeneric()
   {
-    stop();
+    try {
+      stop();
+    } catch (...) {
+    }
     m_cf->unregisterLogBlock(m_id);
   }
 

@@ -13,7 +13,7 @@ public:
 
     virtual std::vector<DroneInfo> scan(uint8_t start_channel = 0, uint8_t end_channel = 125,
                                         uint64_t address = 0xE7E7E7E7E7ULL) = 0;
-    virtual void connect(const std::string& uri) = 0;
+    virtual void connect(const std::string& uri = "", uint32_t timeout_ms = 10000) = 0;
     virtual void disconnect() = 0;
     [[nodiscard]] virtual bool isConnected() const = 0;
 
